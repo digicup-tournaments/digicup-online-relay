@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LiveService — Client __USER_ID_TITLE__</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --online: #22c55e;
+      --offline: #ef4444;
+      --connecting: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.35rem;
+    }
+    .subtitle {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+    .label {
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+    .value {
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.92rem;
+      word-break: break-all;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .status-online {
+      background: rgba(34, 197, 94, 0.16);
+      color: #4ade80;
+    }
+    .status-offline {
+      background: rgba(239, 68, 68, 0.16);
+      color: #f87171;
+    }
+    .status-connecting {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 24px;
+    }
+    button {
+      flex: 1;
+      padding: 11px 16px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-connect {
+      background: #22c55e;
+      color: #052e16;
+    }
+    .btn-disconnect {
+      background: #ef4444;
+      color: #fff;
+    }
+    .error-box {
+      margin-top: 16px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      font-size: 0.82rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Simulated Presence Client</h1>
+    <p class="subtitle">Automatically connects via Socket.IO handshake</p>
+
+    <div class="row">
+      <span class="label">User ID</span>
+      <span id="user-id" class="value"></span>
+    </div>
+
+    <div class="row">
+      <span class="label">Socket ID</span>
+      <span id="socket-id" class="value">—</span>
+    </div>
+
+    <div class="row">
+      <span class="label">Connection Status</span>
+      <span id="status-badge" class="status-badge status-connecting">
+        <span class="dot"></span>
+        <span id="status-text">Connecting...</span>
+      </span>
+    </div>
+
+    <div class="actions">
+      <button id="connect-btn" class="btn-connect" type="button" disabled>Connect</button>
+      <button id="disconnect-btn" class="btn-disconnect" type="button">Disconnect</button>
+    </div>
+
+    <div id="error-box" class="error-box"></div>
+  </main>
+
+  <script>
+    window.__CLIENT_USER_ID__ = __CLIENT_USER_ID_JSON__;
+  </script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    (function () {
+      const userId = window.__CLIENT_USER_ID__;
+      const userIdEl = document.getElementById('user-id');
+      const socketIdEl = document.getElementById('socket-id');
+      const statusBadgeEl = document.getElementById('status-badge');
+      const statusTextEl = document.getElementById('status-text');
+      const connectBtn = document.getElementById('connect-btn');
+      const disconnectBtn = document.getElementById('disconnect-btn');
+      const errorBoxEl = document.getElementById('error-box');
+
+      userIdEl.textContent = userId;
+
+      function setUiState(state, socketId, errorMsg) {
+        statusBadgeEl.className = 'status-badge status-' + state;
+        if (state === 'online') {
+          statusTextEl.textContent = 'Connected';
+          socketIdEl.textContent = socketId || '—';
+          connectBtn.disabled = true;
+          disconnectBtn.disabled = false;
+        } else if (state === 'connecting') {
+          statusTextEl.textContent = 'Connecting...';
+          socketIdEl.textContent = '—';
+          connectBtn.disabled = true;
+          disconnectBtn.disabled = false;
+        } else {
+          statusTextEl.textContent = 'Disconnected';
+          socketIdEl.textContent = '—';
+          connectBtn.disabled = false;
+          disconnectBtn.disabled = true;
+        }
+
+        if (errorMsg) {
+          errorBoxEl.textContent = errorMsg;
+          errorBoxEl.style.display = 'block';
+        } else {
+          errorBoxEl.textContent = '';
+          errorBoxEl.style.display = 'none';
+        }
+      }
+
+      const socket = io('/', {
+        auth: { userId: userId },
+        transports: ['websocket', 'polling'],
+        autoConnect: true,
+        reconnection: true,
+        reconnectionDelay: 500,
+        reconnectionDelayMax: 3000,
+      });
+
+      socket.on('connect', function () {
+        setUiState('online', socket.id, null);
+      });
+
+      socket.on('disconnect', function (reason) {
+        if (reason === 'io client disconnect') {
+          setUiState('offline', null, null);
+        } else {
+          setUiState('connecting', null, null);
+        }
+      });
+
+      socket.on('connect_error', function (err) {
+        setUiState('offline', null, err && err.message ? err.message : 'Connection failed');
+      });
+
+      socket.io.on('reconnect_attempt', function () {
+        setUiState('connecting', null, null);
+      });
+
+      connectBtn.addEventListener('click', function () {
+        setUiState('connecting', null, null);
+        socket.connect();
+      });
+
+      disconnectBtn.addEventListener('click', function () {
+        socket.disconnect();
+        setUiState('offline', null, null);
+      });
+
+      window.addEventListener('beforeunload', function () {
+        if (socket.connected) {
+          socket.disconnect();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

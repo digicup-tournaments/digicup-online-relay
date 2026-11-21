@@ -142,3 +142,6 @@ vite.config.ts.timestamp-*
 # IDEs
 .vscode/
 .idea/
+
+# Bootstrap shell helper (synced by digicup-bootstrap)
+shell
